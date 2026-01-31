@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot - Request Flow Diagram</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #e0e0e0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #fff;
+            font-size: 2rem;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 40px;
+        }
+        .diagram-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        .diagram-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        .mermaid {
+            display: flex;
+            justify-content: center;
+        }
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 40px;
+        }
+        .legend-item {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 20px;
+            border-left: 4px solid;
+        }
+        .legend-item.frontend { border-color: #4CAF50; }
+        .legend-item.backend { border-color: #2196F3; }
+        .legend-item.ai { border-color: #9C27B0; }
+        .legend-item.storage { border-color: #FF9800; }
+        .legend-item h3 {
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+        .legend-item p {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        .legend-item code {
+            background: rgba(0,0,0,0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>RAG Chatbot Request Flow</h1>
+        <p class="subtitle">How a user query flows through the system</p>
+
+        <!-- Sequence Diagram -->
+        <div class="diagram-section">
+            <h2>Sequence Diagram</h2>
+            <pre class="mermaid">
+sequenceDiagram
+    participant U as User/Browser
+    participant F as FastAPI
+    participant R as RAGSystem
+    participant A as AIGenerator
+    participant C as Claude API
+    participant T as ToolManager
+    participant V as VectorStore/ChromaDB
+
+    U->>F: POST /api/query {query, session_id}
+    F->>R: query(query, session_id)
+    R->>A: generate_response(query, history, tools)
+    A->>C: messages.create() with tools
+    C-->>A: tool_use: search_course_content
+    A->>T: execute_tool(name, params)
+    T->>V: search(query, filters)
+    V-->>T: SearchResults
+    T-->>A: formatted results
+    A->>C: messages.create() with tool_result
+    C-->>A: final answer
+    A-->>R: response text
+    R-->>F: (answer, sources)
+    F-->>U: {answer, sources, session_id}
+            </pre>
+        </div>
+
+        <!-- Architecture Diagram -->
+        <div class="diagram-section">
+            <h2>System Architecture</h2>
+            <pre class="mermaid">
+flowchart TB
+    subgraph Frontend["Frontend (browser)"]
+        UI[index.html + script.js]
+    end
+
+    subgraph Backend["Backend (FastAPI)"]
+        API[app.py<br/>REST Endpoints]
+        RAG[rag_system.py<br/>Orchestrator]
+        SM[session_manager.py<br/>Conversation State]
+        AI[ai_generator.py<br/>Claude Integration]
+        TM[search_tools.py<br/>Tool Manager]
+        VS[vector_store.py<br/>ChromaDB Wrapper]
+    end
+
+    subgraph External["External Services"]
+        CLAUDE[Claude API<br/>Anthropic]
+        CHROMA[(ChromaDB<br/>Vector Database)]
+    end
+
+    UI -->|HTTP POST| API
+    API --> RAG
+    RAG --> SM
+    RAG --> AI
+    AI -->|Tool Definitions| TM
+    TM --> VS
+    VS --> CHROMA
+    AI -->|API Calls| CLAUDE
+    API -->|JSON Response| UI
+
+    style Frontend fill:#4CAF50,color:#fff
+    style CLAUDE fill:#9C27B0,color:#fff
+    style CHROMA fill:#FF9800,color:#fff
+            </pre>
+        </div>
+
+        <!-- Data Flow Diagram -->
+        <div class="diagram-section">
+            <h2>Data Flow</h2>
+            <pre class="mermaid">
+flowchart LR
+    subgraph Input
+        Q[User Question]
+    end
+
+    subgraph Processing
+        direction TB
+        P1[1. FastAPI receives request]
+        P2[2. RAGSystem orchestrates]
+        P3[3. Claude decides to search]
+        P4[4. VectorStore queries ChromaDB]
+        P5[5. Results sent back to Claude]
+        P6[6. Claude generates answer]
+    end
+
+    subgraph Output
+        A[Answer + Sources]
+    end
+
+    Q --> P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> A
+            </pre>
+        </div>
+
+        <!-- Component Legend -->
+        <div class="legend">
+            <div class="legend-item frontend">
+                <h3>Frontend</h3>
+                <p><code>script.js</code> sends queries via fetch API and renders markdown responses with sources.</p>
+            </div>
+            <div class="legend-item backend">
+                <h3>FastAPI (app.py)</h3>
+                <p>REST API layer. Handles <code>/api/query</code> and <code>/api/courses</code> endpoints.</p>
+            </div>
+            <div class="legend-item backend">
+                <h3>RAGSystem</h3>
+                <p>Main orchestrator. Coordinates session management, AI generation, and tool execution.</p>
+            </div>
+            <div class="legend-item ai">
+                <h3>AIGenerator + Claude</h3>
+                <p>Sends prompts to Claude API with tool definitions. Handles the two-call pattern (tool use + final response).</p>
+            </div>
+            <div class="legend-item storage">
+                <h3>VectorStore + ChromaDB</h3>
+                <p>Stores course content as embeddings. Performs semantic similarity search using <code>all-MiniLM-L6-v2</code>.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 10,
+                actorMargin: 50,
+                width: 150,
+                height: 65,
+                boxMargin: 10,
+                boxTextMargin: 5,
+                noteMargin: 10,
+                messageMargin: 35
+            },
+            flowchart: {
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

@@ -6,6 +6,46 @@ let currentSessionId = null;
 
 // DOM elements
 let chatMessages, chatInput, sendButton, totalCourses, courseTitles;
+let clockElement, statusDot, statusText;
+
+// Clock and Server Status
+function updateClock() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+    if (clockElement) {
+        clockElement.textContent = `${hours}:${minutes}:${seconds}`;
+    }
+}
+
+async function checkServerStatus() {
+    try {
+        const response = await fetch(`${API_URL}/courses`, {
+            method: 'GET',
+            signal: AbortSignal.timeout(3000)
+        });
+        if (response.ok) {
+            setServerStatus(true);
+        } else {
+            setServerStatus(false);
+        }
+    } catch (error) {
+        setServerStatus(false);
+    }
+}
+
+function setServerStatus(online) {
+    if (statusDot && statusText) {
+        if (online) {
+            statusDot.className = 'status-dot online';
+            statusText.textContent = 'Server Online';
+        } else {
+            statusDot.className = 'status-dot offline';
+            statusText.textContent = 'Server Offline';
+        }
+    }
+}
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
@@ -15,10 +55,21 @@ document.addEventListener('DOMContentLoaded', () => {
     sendButton = document.getElementById('sendButton');
     totalCourses = document.getElementById('totalCourses');
     courseTitles = document.getElementById('courseTitles');
-    
+    clockElement = document.getElementById('clock');
+    statusDot = document.getElementById('statusDot');
+    statusText = document.getElementById('statusText');
+
     setupEventListeners();
     createNewSession();
     loadCourseStats();
+
+    // Start clock - update every second
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Start server health check - ping every 5 seconds
+    checkServerStatus();
+    setInterval(checkServerStatus, 5000);
 });
 
 // Event Listeners
@@ -53,6 +104,15 @@ async function sendMessage() {
 
     // Add user message
     addMessage(query, 'user');
+
+    // Filter: reject queries containing "god"
+    if (query.toLowerCase().includes('god')) {
+        addMessage('I do not deal with GOD', 'assistant');
+        chatInput.disabled = false;
+        sendButton.disabled = false;
+        chatInput.focus();
+        return;
+    }
 
     // Add loading message - create a unique container for it
     const loadingMessage = createLoadingMessage();
